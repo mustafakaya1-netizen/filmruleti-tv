@@ -1103,18 +1103,26 @@
     font-weight: 800;
   }
 
-  /* Compact fallback for smaller screens (720p TVs / tablets) */
-  @media (max-width: 960px) {
-    body { padding: 16px 24px 66px 24px; }
-    .home-stage { grid-template-columns: 1fr; gap: 20px; min-height: auto; }
-    .roulette-card { grid-template-columns: 1fr; text-align: center; padding: 24px; }
-    .roulette-info-col { align-items: center; }
-    .fact-card { grid-template-columns: 1fr; text-align: center; }
-    .fact-poster { margin: 0 auto; }
-    .fact-body-col { align-items: center; }
-    #modal .modal-card { grid-template-columns: 1fr; }
-    .modal-poster { width: 200px; height: 296px; }
-    #wl-movie-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Android TV 1080p (960px CSS width @ 2x DPI) & 720p landscape tuning - ALWAYS stay horizontal */
+  @media (max-width: 1080px) {
+    body { padding: 16px 28px 64px 28px; }
+    .home-stage { grid-template-columns: 1fr 1.1fr; gap: 22px; padding: 10px 4px; min-height: calc(100vh - 170px); }
+    .home-hero-title { font-size: 30px; }
+    .home-hero-sub { font-size: 15px; }
+    .btn-random-hero { padding: 24px 22px; }
+    .btn-random-hero .hero-icon { font-size: 40px; }
+    .btn-random-hero .hero-label { font-size: 24px; }
+    .btn-home-sub, .btn-home-facts, .btn-home-filter { min-height: 132px; padding: 16px 14px; }
+    .roulette-card { grid-template-columns: 280px 1fr; gap: 28px; padding: 22px 28px; }
+    .wheel-container { width: 264px; height: 264px; }
+    .wheel-rotator { width: 256px; height: 256px; }
+    .item-poster { height: 230px; }
+    #wl-movie-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #wl-movie-list .item-poster { height: 200px; }
+    .fact-card { grid-template-columns: 190px 1fr; gap: 24px; padding: 22px 26px; }
+    .fact-poster { width: 190px; height: 282px; }
+    #modal .modal-card { grid-template-columns: 220px 1fr; gap: 22px; padding: 22px 24px; }
+    .modal-poster { width: 220px; height: 326px; }
   }
 </style>
 </head>
@@ -3028,25 +3036,25 @@ function tvMoveFocus(direction) {
     let perp = 0;
 
     if (direction === 'right') {
-      if (dx <= 6) continue;
-      primary = dx;
+      if (dx <= 4) continue;
+      primary = Math.max(0, r.left - cr.right) + dx * 0.35;
       perp = Math.abs(dy);
     } else if (direction === 'left') {
-      if (dx >= -6) continue;
-      primary = -dx;
+      if (dx >= -4) continue;
+      primary = Math.max(0, cr.left - r.right) + (-dx) * 0.35;
       perp = Math.abs(dy);
     } else if (direction === 'down') {
-      if (dy <= 6) continue;
-      primary = dy;
+      if (dy <= 4) continue;
+      primary = Math.max(0, r.top - cr.bottom) + dy * 0.35;
       perp = Math.abs(dx);
     } else if (direction === 'up') {
-      if (dy >= -6) continue;
-      primary = -dy;
+      if (dy >= -4) continue;
+      primary = Math.max(0, cr.top - r.bottom) + (-dy) * 0.35;
       perp = Math.abs(dx);
     }
 
-    // Strongly favor elements aligned on the same row/column
-    const score = primary + perp * 2.6;
+    // Balanced weight so moving up/down between chips, movie cards and bottom buttons always connects
+    const score = primary + perp * 1.35;
     if (score < bestScore) {
       bestScore = score;
       best = el;
@@ -3055,7 +3063,7 @@ function tvMoveFocus(direction) {
 
   if (best) {
     best.focus({ preventScroll: true });
-    best.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    best.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
   }
 }
 
@@ -3070,69 +3078,70 @@ function handleTvRemoteBack() {
   return false;
 }
 
-document.addEventListener('keydown', (e) => {
+window.addEventListener('keydown', (e) => {
   const tag = document.activeElement ? document.activeElement.tagName : '';
   const isTyping = tag === 'INPUT' || tag === 'TEXTAREA';
+  const k = e.key || '';
+  const kc = e.keyCode || e.which || 0;
 
-  // Directional keys (Mi Box / Android TV D-Pad)
-  if (e.key === 'ArrowUp' || e.keyCode === 38) {
+  // Directional keys (Web + Android TV / Mi Box DPAD keyCodes 19-22)
+  if (k === 'ArrowUp' || k === 'Up' || kc === 38 || kc === 19) {
     e.preventDefault();
+    e.stopPropagation();
     tvMoveFocus('up');
     return;
   }
-  if (e.key === 'ArrowDown' || e.keyCode === 40) {
+  if (k === 'ArrowDown' || k === 'Down' || kc === 40 || kc === 20) {
     e.preventDefault();
+    e.stopPropagation();
     tvMoveFocus('down');
     return;
   }
-  if (e.key === 'ArrowLeft' || e.keyCode === 37) {
+  if (k === 'ArrowLeft' || k === 'Left' || kc === 37 || kc === 21) {
     if (isTyping && document.activeElement.selectionStart > 0) return;
     e.preventDefault();
+    e.stopPropagation();
     tvMoveFocus('left');
     return;
   }
-  if (e.key === 'ArrowRight' || e.keyCode === 39) {
+  if (k === 'ArrowRight' || k === 'Right' || kc === 39 || kc === 22) {
     if (isTyping && document.activeElement.selectionStart < document.activeElement.value.length) return;
     e.preventDefault();
+    e.stopPropagation();
     tvMoveFocus('right');
     return;
   }
 
-  // OK / Center button on TV remote (Enter / Space / Android DPAD_CENTER keyCode 23)
-  if (e.key === 'Enter' || e.key === 'NumpadEnter' || e.keyCode === 13 || e.keyCode === 23) {
+  // OK / Center button on TV remote (Enter / Space / Android DPAD_CENTER 23 / ENTER 66)
+  if (k === 'Enter' || k === 'NumpadEnter' || k === 'Select' || kc === 13 || kc === 23 || kc === 66) {
     const el = document.activeElement;
     if (!el || el === document.body) {
       e.preventDefault();
       tvFocusCurrentScopeDefault();
       return;
     }
-    if (isTyping) return; // let Enter submit input forms
-    if (el.tagName !== 'BUTTON' && el.tagName !== 'A') {
-      e.preventDefault();
-      el.click();
-      return;
-    }
-    if (e.keyCode === 23) {
-      e.preventDefault();
-      el.click();
-      return;
-    }
+    if (isTyping) return;
+    e.preventDefault();
+    e.stopPropagation();
+    el.click();
+    return;
   }
 
   // Back button on TV remote (Escape / Backspace / BrowserBack / GoBack / Android keyCode 4)
   if (
-    e.key === 'Escape' ||
-    e.key === 'BrowserBack' ||
-    e.key === 'GoBack' ||
-    e.keyCode === 27 ||
-    e.keyCode === 4 ||
-    ((e.key === 'Backspace' || e.keyCode === 8) && !isTyping)
+    k === 'Escape' ||
+    k === 'BrowserBack' ||
+    k === 'GoBack' ||
+    kc === 27 ||
+    kc === 4 ||
+    ((k === 'Backspace' || kc === 8) && !isTyping)
   ) {
     if (handleTvRemoteBack()) {
       e.preventDefault();
+      e.stopPropagation();
     }
   }
-});
+}, true);
 
 // Focus initial button on startup
 setTimeout(() => tvFocusCurrentScopeDefault(), 120);
